@@ -4,14 +4,8 @@ export interface Fuel {
   tankCapacity: number;
   currentStock: number;
   fuelPrice: number;
-}
-
-export interface Fuel {
-  fuelType: string;
-  available: boolean;
-  tankCapacity: number;
-  currentStock: number;
-  fuelPrice: number;
+  /** Purchase/cost price per litre — used for auto profit-loss calculation */
+  fuelCostPrice: number;
 }
 
 export interface UserStation {

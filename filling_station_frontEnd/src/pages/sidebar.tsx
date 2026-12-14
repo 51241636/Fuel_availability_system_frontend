@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { FaGasPump } from "react-icons/fa";
+import { FaGasPump, FaChartLine, FaQrcode } from "react-icons/fa";
 import { FiMenu, FiX } from "react-icons/fi";
 import { GrStatusGoodSmall } from "react-icons/gr";
 
@@ -22,33 +22,24 @@ export const SideBar = () => {
   useEffect(() => {
     const handleResize = () => {
       const mobile = window.innerWidth <= 768;
-
       setIsMobile(mobile);
-
-      if (!mobile) {
-        setIsMobileOpen(false);
-      }
+      if (!mobile) setIsMobileOpen(false);
     };
-
     window.addEventListener("resize", handleResize);
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   useEffect(() => {
     document.body.style.overflow = isMobile && isMobileOpen ? "hidden" : "";
-
-    return () => {
-      document.body.style.overflow = "";
-    };
+    return () => { document.body.style.overflow = ""; };
   }, [isMobile, isMobileOpen]);
 
   const menuItems = [
     { name: "Dashboard", path: "/dashboard", icon: <MdDashboard /> },
     { name: "My station", path: "/myStation", icon: <MdLocalGasStation /> },
     { name: "Fuel stock", path: "/fuelStock", icon: <MdWaterDrop /> },
+    { name: "Profit & Loss", path: "/profitLoss", icon: <FaChartLine /> },
+    { name: "QR Scanner", path: "/qrScanner", icon: <FaQrcode /> },
     { name: "Map view", path: "/mapView", icon: <MdMap /> },
     { name: "Settings", path: "/setting", icon: <MdSettings /> },
   ];

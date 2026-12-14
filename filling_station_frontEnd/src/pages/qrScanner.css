@@ -1,0 +1,75 @@
+/* qrScanner.css — Station Owner QR Scanner page */
+.qrs-page { display: flex; min-height: 100vh; background: #0d0d0f; color: #f3f4f6; font-family: "Inter", system-ui, sans-serif; }
+.qrs-main { flex: 1; padding: 2rem 2.5rem; overflow-y: auto; }
+.qrs-header { margin-bottom: 2rem; }
+.qrs-header h1 { font-size: 1.75rem; font-weight: 800; margin: 0 0 0.3rem; }
+.qrs-header p { color: #9ca3af; margin: 0; font-size: 0.9rem; }
+
+.qrs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+@media (max-width: 900px) { .qrs-grid { grid-template-columns: 1fr; } .qrs-main { padding: 1.2rem; } }
+
+.qrs-scanner-card {
+  background: #18181b; border: 1px solid #303036; border-radius: 16px; padding: 1.8rem;
+}
+.qrs-card-title { font-size: 1rem; font-weight: 800; margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem; }
+
+/* Token input area */
+.qrs-token-area { display: flex; flex-direction: column; gap: 1rem; }
+.qrs-token-input {
+  background: #0d0d0f; border: 2px solid #303036; border-radius: 12px;
+  padding: 1rem 1.2rem; color: #f3f4f6; font-size: 0.9rem; font-family: monospace;
+  outline: none; resize: none; min-height: 90px; box-sizing: border-box; width: 100%;
+  transition: border-color 0.2s;
+}
+.qrs-token-input:focus { border-color: #22c55e; }
+
+.qrs-fulfill-btn {
+  background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff;
+  font-weight: 700; font-size: 1rem; border: none; border-radius: 12px;
+  padding: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  transition: opacity 0.2s;
+}
+.qrs-fulfill-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.qrs-hint {
+  font-size: 0.75rem; color: #6b7280; text-align: center;
+  border: 1px dashed #303036; border-radius: 10px; padding: 1.2rem;
+}
+
+/* Result card */
+.qrs-result {
+  border-radius: 14px; padding: 1.4rem; margin-top: 1.2rem;
+}
+.qrs-result.success { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); }
+.qrs-result.error { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25); }
+.qrs-result h4 { margin: 0 0 0.6rem; font-size: 1rem; }
+.qrs-result.success h4 { color: #22c55e; }
+.qrs-result.error h4 { color: #ef4444; }
+.qrs-result p { margin: 0.2rem 0; font-size: 0.82rem; color: #9ca3af; }
+.qrs-result strong { color: #f3f4f6; }
+
+/* Bookings list */
+.qrs-booking-list { display: grid; gap: 0.9rem; }
+.qrs-booking-item {
+  background: #0d0d0f; border: 1px solid #303036; border-radius: 12px;
+  padding: 1rem 1.2rem; display: flex; justify-content: space-between; align-items: flex-start;
+}
+.qrs-booking-item h5 { margin: 0 0 0.25rem; font-size: 0.95rem; font-weight: 700; color: #f3f4f6; }
+.qrs-booking-item p { margin: 0.1rem 0; font-size: 0.78rem; color: #9ca3af; }
+.qrs-badge {
+  font-size: 0.7rem; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+  text-transform: uppercase; white-space: nowrap;
+}
+.qrs-badge.PAID { background: rgba(34,197,94,0.15); color: #22c55e; border: 1px solid rgba(34,197,94,0.3); }
+.qrs-badge.FULFILLED { background: rgba(99,102,241,0.12); color: #818cf8; border: 1px solid rgba(99,102,241,0.25); }
+.qrs-badge.PENDING_PAYMENT { background: rgba(245,158,11,0.1); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); }
+.qrs-badge.CANCELLED { background: rgba(239,68,68,0.08); color: #ef4444; border: 1px solid rgba(239,68,68,0.2); }
+
+.qrs-filter-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.qrs-filter-tab {
+  background: none; border: 1px solid #303036; color: #9ca3af;
+  font-size: 0.78rem; font-weight: 600; padding: 0.3rem 0.8rem;
+  border-radius: 999px; cursor: pointer; transition: all 0.2s;
+}
+.qrs-filter-tab.active { background: rgba(34,197,94,0.12); color: #22c55e; border-color: rgba(34,197,94,0.3); }
+.qrs-empty { text-align: center; padding: 2.5rem 1rem; color: #6b7280; font-size: 0.85rem; }

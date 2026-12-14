@@ -13,7 +13,7 @@ function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   console.log("user0202", user);
 
   if (loading) {
-    console.log("loadinfkbkjnjkn", loading);
+
     return (
       <div className="flex min-h-screen items-center justify-center">
         <p className="text-gray-600">Checking authentication...</p>

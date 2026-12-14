@@ -56,3 +56,16 @@
   color: #a5a5b0;
   text-decoration: none;
 }
+
+
+.payment-status-icon.success {
+  color: #22c55e;
+}
+
+.payment-status-button.success {
+  background: #22c55e;
+}
+
+.payment-status-button.success:hover {
+  background: #16a34a;
+}

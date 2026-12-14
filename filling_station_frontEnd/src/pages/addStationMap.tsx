@@ -28,6 +28,8 @@ export interface FuelOption {
   currentStock: number;
   tankCapacity: number;
   fuelPrice: number;
+  /** Purchase cost per litre — used for automatic profit/loss tracking */
+  fuelCostPrice: number;
 }
 
 export interface StationFormDetail {
@@ -103,30 +105,35 @@ export default function AddStationMap() {
       currentStock: 7600,
       tankCapacity: 10000,
       fuelPrice: 414,
+      fuelCostPrice: 0,
     },
     {
       fuelType: "OcTane95",
       currentStock: 8000,
       tankCapacity: 10000,
       fuelPrice: 453,
+      fuelCostPrice: 0,
     },
     {
       fuelType: "Diesel",
       currentStock: 7500,
       tankCapacity: 10000,
       fuelPrice: 379,
+      fuelCostPrice: 0,
     },
     {
       fuelType: "SuperDiesel",
       currentStock: 8000,
       tankCapacity: 10000,
       fuelPrice: 580,
+      fuelCostPrice: 0,
     },
     {
       fuelType: "Kerosene",
       currentStock: 3400,
       tankCapacity: 8000,
       fuelPrice: 290,
+      fuelCostPrice: 0,
     },
   ]);
 

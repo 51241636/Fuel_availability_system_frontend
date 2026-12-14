@@ -15,6 +15,12 @@ import CustomerMapView from "../pages/customerMapView";
 import CustomerSetting from "../pages/customerSetting";
 import LoginRedirect from "./loginRedirect";
 import PaymentCancel from "../pages/paymentCancel";
+import PaymentSuccess from "../pages/paymentSuccess";
+import AdminDashboard from "../pages/adminDashboard";
+import ProfitLoss from "../pages/profitLoss";
+import FuelBooking from "../pages/fuelBooking";
+import QRScanner from "../pages/qrScanner";
+import BookingSuccess from "../pages/bookingSuccess";
 
 function AppRoutes() {
   return (
@@ -26,6 +32,17 @@ function AppRoutes() {
             <Route path="/register" element={<Register />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
 
+            {/* Admin */}
+            <Route
+              path="/adminDashboard"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Station Owner routes */}
             <Route
               path="/stationMap"
               element={
@@ -34,7 +51,6 @@ function AppRoutes() {
                 </ProtectedRoute>
               }
             />
-
             <Route
               path="/dashboard"
               element={
@@ -43,7 +59,22 @@ function AppRoutes() {
                 </ProtectedRoute>
               }
             />
-
+            <Route
+              path="/profitLoss"
+              element={
+                <ProtectedRoute allowedRoles={["owner"]}>
+                  <ProfitLoss />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/qrScanner"
+              element={
+                <ProtectedRoute allowedRoles={["owner"]}>
+                  <QRScanner />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/addNewStation"
               element={
@@ -60,7 +91,6 @@ function AppRoutes() {
                 </ProtectedRoute>
               }
             />
-
             <Route
               path="/fuelStock"
               element={
@@ -69,7 +99,6 @@ function AppRoutes() {
                 </ProtectedRoute>
               }
             />
-
             <Route
               path="/setting"
               element={
@@ -78,7 +107,6 @@ function AppRoutes() {
                 </ProtectedRoute>
               }
             />
-
             <Route
               path="/mapView"
               element={
@@ -88,6 +116,7 @@ function AppRoutes() {
               }
             />
 
+            {/* Driver (customer) routes */}
             <Route
               path="/customerMapView"
               element={
@@ -96,7 +125,6 @@ function AppRoutes() {
                 </ProtectedRoute>
               }
             />
-
             <Route
               path="/customerSetting"
               element={
@@ -105,8 +133,22 @@ function AppRoutes() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/fuelBooking"
+              element={
+                <ProtectedRoute allowedRoles={["customer"]}>
+                  <FuelBooking />
+                </ProtectedRoute>
+              }
+            />
 
+            {/* Booking PayHere redirect pages (public) */}
+            <Route path="/booking/success" element={<BookingSuccess />} />
+            <Route path="/booking/cancel" element={<PaymentCancel />} />
+
+            {/* Station owner registration payment pages */}
             <Route path="/payment/cancel" element={<PaymentCancel />} />
+            <Route path="/payment/success" element={<PaymentSuccess />} />
           </Routes>
         </StationProvider>
       </AuthProvider>

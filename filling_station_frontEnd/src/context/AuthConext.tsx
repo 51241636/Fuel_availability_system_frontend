@@ -1,3 +1,4 @@
+import { disconnectSocket } from "../services/socket";
 import {
   createContext,
   useContext,
@@ -103,6 +104,7 @@ export const AuthProvider = ({ children }: AuthProviderTypes) => {
       setLoading(true);
 
       await clearRefreshToken();
+      disconnectSocket();
 
       setUser(null);
       setPreviewImage(null);

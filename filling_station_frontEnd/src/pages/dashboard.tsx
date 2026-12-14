@@ -129,6 +129,60 @@ const Dashboard = () => {
           </div>
         </section>
 
+        {/* Financial Analytics Quick Card */}
+        <section
+          className="pump-reveal"
+          style={{
+            ["--i" as any]: 1.5,
+            marginTop: "1.5rem",
+            marginBottom: "1.5rem",
+            background: "linear-gradient(135deg, rgba(34, 197, 94, 0.08) 0%, rgba(24, 24, 27, 0.95) 100%)",
+            border: "1px solid rgba(34, 197, 94, 0.3)",
+            borderRadius: "16px",
+            padding: "1.5rem 1.8rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "1.2rem",
+            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.35)",
+          }}
+        >
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.35rem" }}>
+              <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#22c55e", boxShadow: "0 0 10px #22c55e" }} />
+              <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "1.5px", color: "#22c55e", fontWeight: 700 }}>
+                Financial Intelligence
+              </span>
+            </div>
+            <h3 style={{ fontSize: "1.25rem", color: "#f3f4f6", fontWeight: 700, margin: 0 }}>
+              Daily & Monthly Profit & Loss Ledger
+            </h3>
+            <p style={{ color: "#9ca3af", fontSize: "0.88rem", margin: "0.35rem 0 0 0" }}>
+              Track net profit margins, fuel retail sales, operational expenses, and station-by-station performance.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="pump-primary-button"
+            style={{
+              background: "linear-gradient(135deg, #22c55e, #16a34a)",
+              color: "#fff",
+              fontWeight: 600,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              padding: "0.75rem 1.4rem",
+              borderRadius: "10px",
+              border: "none",
+              cursor: "pointer",
+            }}
+            onClick={() => navigate("/profitLoss")}
+          >
+            Open Financial Dashboard &rarr;
+          </button>
+        </section>
+
         {/* Stats */}
         <section className="pump-stats-grid" aria-label="Station overview">
           {stats.map((stat, index) => (

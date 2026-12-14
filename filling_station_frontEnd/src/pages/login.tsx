@@ -1,53 +1,451 @@
 import "../pages/login.css";
 
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent, MouseEvent as ReactMouseEvent } from "react";
 import { loginUser } from "../services/AuthService";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthConext";
 import ForgotPassword from "../pages/forgotPassword";
-import { Link } from "react-router-dom";
+import {
+  FiArrowRight,
+  FiCheckCircle,
+  FiClipboard,
+  FiCreditCard,
+  FiEye,
+  FiEyeOff,
+  FiLock,
+  FiMap,
+  FiMessageCircle,
+  FiPieChart,
+  FiRefreshCw,
+  FiSmartphone,
+  FiUser,
+  FiZap,
+} from "react-icons/fi";
 
-type Role = "customer" | "owner";
+import nightStation from "../assets/fuelImage.jpg";
+import forecourt from "../assets/fuelStation.avif";
 
-const ROLE_COPY: Record<
-  Role,
-  { heading: string; sub: string; button: string; helper: string; link: string }
-> = {
-  customer: {
-    heading: "Find fuel near you",
-    sub: "Sign in to see which stations have stock right now.",
-    button: "Sign in and open map",
-    helper: "New here?",
-    link: "Create a customer account",
-  },
-  owner: {
-    heading: "Manage your station",
-    sub: "Sign in to update your fuel stock and your map listing.",
-    button: "Sign in to dashboard",
-    helper: "Own a filling station?",
-    link: "Register your station",
-  },
+/* ------------------------------------------------------------------ */
+/* Data                                                                */
+/* ------------------------------------------------------------------ */
+
+const REMEMBER_KEY = "pumpcheck:rememberedUsername";
+
+type StockState = "ok" | "low" | "out";
+
+const DEMO_FUELS = [
+  { name: "Petrol 92", start: 78 },
+  { name: "Petrol 95", start: 34 },
+  { name: "Auto Diesel", start: 91 },
+  { name: "Super Diesel", start: 0 },
+  { name: "Kerosene", start: 62 },
+];
+
+// Levels the demo card cycles through, to mimic an owner updating stock
+const DEMO_STEPS: { fuel: number; level: number }[] = [
+  { fuel: 3, level: 58 },
+  { fuel: 1, level: 12 },
+  { fuel: 0, level: 66 },
+  { fuel: 1, level: 88 },
+  { fuel: 4, level: 0 },
+  { fuel: 3, level: 0 },
+  { fuel: 4, level: 74 },
+  { fuel: 0, level: 78 },
+];
+
+const stateOf = (level: number): StockState =>
+  level <= 0 ? "out" : level <= 35 ? "low" : "ok";
+
+const STATE_LABEL: Record<StockState, string> = {
+  ok: "Available",
+  low: "Running low",
+  out: "Out of stock",
 };
 
-const FUELS = [
-  { name: "Petrol 92", level: 78, state: "ok", label: "Available" },
-  { name: "Petrol 95", level: 34, state: "low", label: "Running low" },
-  { name: "Auto Diesel", level: 91, state: "ok", label: "Available" },
-  { name: "Super Diesel", level: 0, state: "out", label: "Out of stock" },
-  { name: "Kerosene", level: 62, state: "ok", label: "Available" },
+const TOUR = [
+  {
+    id: "map",
+    icon: FiMap,
+    tab: "Find fuel on the map",
+    text: "See every registered station, which fuels it has right now, and how full each tank is. Open directions in one tap.",
+    image: "/screenshots/customerMapView.png",
+    alt: "PumpCheck driver map showing stations across Sri Lanka and their fuel levels",
+  },
+  {
+    id: "ai",
+    icon: FiMessageCircle,
+    tab: "Ask FuelBuddy",
+    text: "Type a question like \u201cIs diesel available nearby?\u201d and get an answer from live station data.",
+    image: "/screenshots/customerFuelBuddyAi.png",
+    alt: "FuelBuddy assistant answering a question about fuel availability",
+  },
+  {
+    id: "owner",
+    icon: FiPieChart,
+    tab: "Run your station",
+    text: "Owners update stock, see sales and restock costs record themselves, and check profit and loss.",
+    image: "/screenshots/ownerDashboard.png",
+    alt: "PumpCheck owner dashboard showing station and stock management",
+  },
 ] as const;
 
+const TOUR_INTERVAL = 6500;
+
+const DRIVER_POINTS = [
+  {
+    icon: FiRefreshCw,
+    title: "Stock that updates itself",
+    text: "When an owner changes stock, your screen changes too. No refreshing.",
+  },
+  {
+    icon: FiCreditCard,
+    title: "Book and pay online",
+    text: "Choose a fuel and an amount, pay securely with PayHere, and the litres are set aside for you.",
+  },
+  {
+    icon: FiSmartphone,
+    title: "A QR code for the pump",
+    text: "Show your booking QR at the station. The owner scans it and you fill up.",
+  },
+];
+
+const OWNER_POINTS = [
+  {
+    icon: FiZap,
+    title: "Update stock in seconds",
+    text: "Change tank levels and prices. Every driver nearby sees the new numbers straight away.",
+  },
+  {
+    icon: FiClipboard,
+    title: "Sales and costs record themselves",
+    text: "Stock going down logs a sale. Stock going up logs a restock expense.",
+  },
+  {
+    icon: FiPieChart,
+    title: "Profit and loss, always current",
+    text: "Track revenue, expenses and profit for each station without a spreadsheet.",
+  },
+];
+
+const STEPS = [
+  {
+    title: "Find a station",
+    text: "Open the map and pick a station with the fuel you need.",
+  },
+  {
+    title: "Book and pay",
+    text: "Choose the amount and pay online. Your litres are reserved.",
+  },
+  {
+    title: "Scan and fill up",
+    text: "Show your QR code at the pump. The owner scans it and you drive off.",
+  },
+];
+
+/* ------------------------------------------------------------------ */
+/* Small hooks                                                         */
+/* ------------------------------------------------------------------ */
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Adds `is-in` to the element the first time it scrolls into view. */
+function useRevealOnce<T extends HTMLElement>(ready = true) {
+  const ref = useRef<T | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!ready || !el) return;
+
+    if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
+      el.classList.add("is-in");
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-in");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.2 },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ready]);
+
+  return ref;
+}
+
+/* ------------------------------------------------------------------ */
+/* Live stock demo card                                                */
+/* ------------------------------------------------------------------ */
+
+function LiveStockDemo() {
+  const [levels, setLevels] = useState(DEMO_FUELS.map((f) => f.start));
+  const [flash, setFlash] = useState<number | null>(null);
+  const [caption, setCaption] = useState("Owners update stock, drivers see it instantly");
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+
+    let step = 0;
+    let clearFlash: ReturnType<typeof setTimeout> | undefined;
+
+    const timer = setInterval(() => {
+      const next = DEMO_STEPS[step % DEMO_STEPS.length];
+      step += 1;
+
+      setLevels((prev) => prev.map((v, i) => (i === next.fuel ? next.level : v)));
+      setFlash(next.fuel);
+      setCaption(`${DEMO_FUELS[next.fuel].name} just changed to ${next.level}%`);
+
+      clearTimeout(clearFlash);
+      clearFlash = setTimeout(() => setFlash(null), 1400);
+    }, 3600);
+
+    return () => {
+      clearInterval(timer);
+      clearTimeout(clearFlash);
+    };
+  }, []);
+
+  return (
+    <article className="pc-demo" aria-label="Example of live station stock">
+      <header className="pc-demo-head">
+        <div>
+          <h2 className="pc-demo-title">Galle Road Filling Station</h2>
+          <p className="pc-demo-sub">Colombo 03, open until 22:00</p>
+        </div>
+        <span className="pc-live">
+          <span className="pc-live-dot" aria-hidden="true" />
+          Live
+        </span>
+      </header>
+
+      <ul className="pc-demo-list">
+        {DEMO_FUELS.map((fuel, i) => {
+          const state = stateOf(levels[i]);
+          return (
+            <li
+              key={fuel.name}
+              className={`pc-demo-row ${flash === i ? "is-flash" : ""}`}
+            >
+              <span className="pc-demo-name">{fuel.name}</span>
+              <span className="pc-demo-bar" aria-hidden="true">
+                <span
+                  className={`pc-demo-fill pc-demo-fill--${state}`}
+                  style={{ width: `${levels[i]}%` }}
+                />
+              </span>
+              <span className={`pc-demo-state pc-demo-state--${state}`}>
+                {STATE_LABEL[state]}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      <p className="pc-demo-caption">{caption}</p>
+    </article>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Product tour (auto-advancing tabs)                                  */
+/* ------------------------------------------------------------------ */
+
+function ProductTour() {
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const revealRef = useRevealOnce<HTMLDivElement>();
+
+  useEffect(() => {
+    if (paused || prefersReducedMotion()) return;
+    const timer = setTimeout(
+      () => setActive((a) => (a + 1) % TOUR.length),
+      TOUR_INTERVAL,
+    );
+    return () => clearTimeout(timer);
+  }, [active, paused]);
+
+  const handleMove = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (prefersReducedMotion()) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ x: py * -5, y: px * 7 });
+  };
+
+  return (
+    <div
+      ref={revealRef}
+      className="pc-tour pc-reveal"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => {
+        setPaused(false);
+        setTilt({ x: 0, y: 0 });
+      }}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <div className="pc-tour-tabs" role="tablist" aria-label="Product tour">
+        {TOUR.map((item, i) => {
+          const Icon = item.icon;
+          const isActive = i === active;
+          return (
+            <button
+              key={item.id}
+              id={`tour-tab-${item.id}`}
+              role="tab"
+              type="button"
+              aria-selected={isActive}
+              aria-controls={`tour-panel-${item.id}`}
+              className={`pc-tab ${isActive ? "is-active" : ""}`}
+              onClick={() => setActive(i)}
+            >
+              <span className="pc-tab-icon">
+                <Icon size={18} aria-hidden="true" />
+              </span>
+              <span className="pc-tab-body">
+                <span className="pc-tab-title">{item.tab}</span>
+                <span className="pc-tab-text">{item.text}</span>
+              </span>
+              <span className="pc-tab-progress" aria-hidden="true">
+                {isActive && (
+                  <span
+                    key={`${active}-${paused}`}
+                    className="pc-tab-progress-fill"
+                    style={{
+                      animationDuration: `${TOUR_INTERVAL}ms`,
+                      animationPlayState: paused ? "paused" : "running",
+                    }}
+                  />
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="pc-tour-stage" onMouseMove={handleMove}>
+        <div
+          className="pc-browser"
+          style={{
+            transform: `perspective(1400px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+          }}
+        >
+          <div className="pc-browser-bar" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <div className="pc-browser-url">pumpcheck.lk</div>
+          </div>
+          <div className="pc-browser-screen">
+            {TOUR.map((item, i) => (
+              <img
+                key={item.id}
+                id={`tour-panel-${item.id}`}
+                role="tabpanel"
+                aria-labelledby={`tour-tab-${item.id}`}
+                aria-hidden={i !== active}
+                className={`pc-shot ${i === active ? "is-active" : ""}`}
+                src={item.image}
+                alt={item.alt}
+                width={1345}
+                height={629}
+                loading="lazy"
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
+
 function Login() {
-  const [role, setRole] = useState<Role>("customer");
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(
+    () => localStorage.getItem(REMEMBER_KEY) || "",
+  );
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(
+    () => !!localStorage.getItem(REMEMBER_KEY),
+  );
   const [showPassword, setShowPassword] = useState(false);
+  const [capsOn, setCapsOn] = useState(false);
   const [userLoading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errorCount, setErrorCount] = useState(0);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
   const navigate = useNavigate();
   const { loading, setUser } = useAuth();
+
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const usernameRef = useRef<HTMLInputElement | null>(null);
+  // The page is only in the DOM once the session check has finished
+  const stepsRef = useRevealOnce<HTMLOListElement>(!loading);
+  const splitRef = useRevealOnce<HTMLDivElement>(!loading);
+  const ctaRef = useRevealOnce<HTMLDivElement>(!loading);
+
+  // Header state + gentle parallax for the hero photo (one rAF-throttled listener)
+  useEffect(() => {
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      setScrolled(y > 24);
+      if (!prefersReducedMotion() && pageRef.current) {
+        pageRef.current.style.setProperty(
+          "--pc-scroll",
+          String(Math.min(y, 900)),
+        );
+      }
+    };
+
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [loading]);
+
+  const scrollToId = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
+  const goToSignIn = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+    window.setTimeout(
+      () => usernameRef.current?.focus({ preventScroll: true }),
+      450,
+    );
+  };
 
   if (loading) {
     return (
@@ -59,7 +457,6 @@ function Login() {
           </div>
 
           <h2>Welcome to PumpCheck</h2>
-
           <p>Checking your authentication...</p>
 
           <div className="auth-loading-bar">
@@ -71,110 +468,75 @@ function Login() {
       </div>
     );
   }
-  const copy = ROLE_COPY[role];
+
+  const fail = (message: string) => {
+    setError(message);
+    setErrorCount((c) => c + 1);
+  };
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
 
     if (!username.trim() || !password) {
-      setError("Enter your username and password to continue.");
+      fail("Please enter your username or email and password to continue.");
       return;
     }
 
     try {
       setLoading(true);
 
-      const response = await loginUser({ username, password, role });
-      setUser(response.data.userData);
-      console.log(response.data.userData.userRole);
-      if (response.data.userData.userRole === "owner" ) {
-        await navigate("/dashboard", { replace: true });
-      } else if (response.data.userData.userRole === "customer") {
-        await navigate("/customerMapView", { replace: true });
+      // Authenticate with backend - role is automatically determined by backend
+      const response = await loginUser({ username: username.trim(), password });
+      const userData = response.data.userData;
+      setUser(userData);
+
+      if (remember) {
+        localStorage.setItem(REMEMBER_KEY, username.trim());
+      } else {
+        localStorage.removeItem(REMEMBER_KEY);
       }
 
-      // }
-      console.log("Login successful:", response);
+      const userRole = (userData?.userRole || "").toLowerCase();
+      console.log("Logged in successfully. User role:", userRole);
+
+      // Match user role to their corresponding dashboard
+      if (userRole === "admin") {
+        await navigate("/adminDashboard", { replace: true });
+      } else if (userRole === "owner") {
+        await navigate("/dashboard", { replace: true });
+      } else if (userRole === "customer" || userRole === "driver") {
+        await navigate("/customerMapView", { replace: true });
+      } else {
+        await navigate("/dashboard", { replace: true });
+      }
     } catch (error: any) {
-      console.error("Login failed:", error.response.message);
-      setError("Username or password is incorrect. Check them and try again.");
+      console.error("Login failed:", error);
+      const serverMessage =
+        error.response?.data?.message ||
+        "Username or password is incorrect. Check them and try again.";
+      fail(serverMessage);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fs-login">
-      {/* LEFT SIDE: live-map preview */}
-      <section className="fs-map" aria-label="Preview of the station map">
-        <svg
-          className="fs-map-svg"
-          viewBox="0 0 800 900"
-          preserveAspectRatio="xMidYMid slice"
-          aria-hidden="true"
-        >
-          <path
-            className="fs-water"
-            d="M-20 640 C 150 560, 260 700, 420 640 S 700 560, 840 620 L 840 920 L -20 920 Z"
-          />
-          <g className="fs-block">
-            <rect x="60" y="80" width="150" height="110" rx="10" />
-            <rect x="250" y="60" width="120" height="150" rx="10" />
-            <rect x="430" y="90" width="170" height="100" rx="10" />
-            <rect x="640" y="70" width="120" height="140" rx="10" />
-            <rect x="80" y="260" width="130" height="130" rx="10" />
-            <rect x="470" y="270" width="140" height="120" rx="10" />
-            <rect x="660" y="280" width="100" height="150" rx="10" />
-            <rect x="60" y="470" width="150" height="90" rx="10" />
-            <rect x="270" y="480" width="150" height="80" rx="10" />
-            <rect x="500" y="460" width="130" height="100" rx="10" />
-          </g>
-          <g className="fs-road-main">
-            <path d="M-20 235 L 840 235" />
-            <path d="M230 -20 L 230 920" />
-            <path d="M-20 440 C 200 420, 400 470, 840 410" />
-            <path d="M640 -20 C 620 250, 650 450, 600 920" />
-          </g>
-          <g className="fs-road-minor">
-            <path d="M-20 130 L 840 130" />
-            <path d="M410 -20 L 410 700" />
-            <path d="M-20 585 L 840 585" />
-            <path d="M-20 340 L 840 340" />
-          </g>
-        </svg>
-
-        <div className="fs-map-shade" />
-
-        {/* Pins */}
-        <span
-          className="fs-pin fs-pin--ok"
-          style={{ left: "17%", top: "34%" }}
-        />
-        <span
-          className="fs-pin fs-pin--low"
-          style={{ left: "72%", top: "22%" }}
-        />
-        <span
-          className="fs-pin fs-pin--ok"
-          style={{ left: "80%", top: "54%" }}
-        />
-        <span
-          className="fs-pin fs-pin--out"
-          style={{ left: "14%", top: "62%" }}
-        />
-        <span
-          className="fs-pin fs-pin--ok"
-          style={{ left: "46%", top: "70%" }}
-        />
-
-        <div className="fs-map-content">
-          <header className="fs-brand">
-            <div className="fs-logo" aria-hidden="true">
+    <div className="pc" ref={pageRef}>
+      {/* ---------------- Header ---------------- */}
+      <header className={`pc-nav ${scrolled ? "is-solid" : ""}`}>
+        <div className="pc-nav-inner">
+          <button
+            type="button"
+            className="pc-brand"
+            onClick={goToSignIn}
+            aria-label="PumpCheck, back to top"
+          >
+            <span className="pc-logo" aria-hidden="true">
               <svg
                 viewBox="0 0 24 24"
-                width="22"
-                height="22"
+                width="20"
+                height="20"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
@@ -186,155 +548,328 @@ function Login() {
                 <path d="M7 8h4" />
                 <path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V8l-3-3" />
               </svg>
-            </div>
-            <span className="fs-brand-name">PumpCheck</span>
-          </header>
+            </span>
+            <span className="pc-brand-name">PumpCheck</span>
+          </button>
 
-          <div className="fs-hero">
-            <h1 className="fs-headline">
-              Know what's at the pump before you drive there.
-            </h1>
-            <p className="fs-lede">
-              Tap any station on the map to see petrol, diesel and kerosene
-              stock, updated by the station itself.
-            </p>
+          <nav className="pc-links" aria-label="Page sections">
+            <button type="button" onClick={() => scrollToId("who")}>
+              Who it's for
+            </button>
+            <button type="button" onClick={() => scrollToId("tour")}>
+              See it work
+            </button>
+            <button type="button" onClick={() => scrollToId("steps")}>
+              How it works
+            </button>
+          </nav>
+
+          <div className="pc-nav-actions">
+            <Link to="/register" className="pc-nav-register">
+              Create account
+            </Link>
+            <button type="button" className="pc-nav-signin" onClick={goToSignIn}>
+              Sign in
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        {/* ---------------- Hero ---------------- */}
+        <section className="pc-hero" aria-labelledby="pc-hero-title">
+          <div className="pc-hero-photo" aria-hidden="true">
+            <img src={nightStation} alt="" className="pc-hero-img" />
+            <span className="pc-hero-fade" />
           </div>
 
-          {/* The memorable moment: a station card as it appears on the map */}
-          <article className="fs-card" aria-label="Example station stock card">
-            <div className="fs-card-head">
-              <div>
-                <h2 className="fs-card-title">Galle Road Filling Station</h2>
-                <p className="fs-card-meta">Colombo 03 · updated 6 min ago</p>
-              </div>
-              <span className="fs-badge">Open</span>
+          <div className="pc-hero-inner">
+            <div className="pc-hero-copy">
+              <h1 id="pc-hero-title" className="pc-headline">
+                Know what's at the pump before you drive there.
+              </h1>
+              <p className="pc-lede">
+                PumpCheck shows live petrol, diesel and kerosene stock at filling
+                stations across Sri Lanka. Check a station, book your fuel and
+                pay online, all before you leave home.
+              </p>
+
+              <LiveStockDemo />
             </div>
 
-            <ul className="fs-stock">
-              {FUELS.map((f) => (
-                <li key={f.name} className="fs-stock-row">
-                  <span className="fs-stock-name">{f.name}</span>
-                  <span className="fs-bar" aria-hidden="true">
-                    <span
-                      className={`fs-bar-fill fs-bar-fill--${f.state}`}
-                      style={{ width: `${f.level}%` }}
+            <section
+              className="pc-signin"
+              id="signin"
+              aria-labelledby="pc-signin-title"
+            >
+              <h2 id="pc-signin-title" className="pc-signin-title">
+                Sign in to PumpCheck
+              </h2>
+              <p className="pc-signin-sub">
+                Drivers, station owners and admins all sign in here. We open the
+                right dashboard for you.
+              </p>
+
+              <form onSubmit={handleLogin} noValidate>
+                {error && (
+                  <div key={errorCount} className="pc-error" role="alert">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{ flexShrink: 0 }}
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div className="pc-field">
+                  <label htmlFor="username">Username or email</label>
+                  <div className="pc-input">
+                    <FiUser className="pc-input-icon" aria-hidden="true" />
+                    <input
+                      id="username"
+                      ref={usernameRef}
+                      type="text"
+                      autoComplete="username"
+                      placeholder="e.g. admin or john@example.com"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
                     />
+                  </div>
+                </div>
+
+                <div className="pc-field">
+                  <label htmlFor="password">Password</label>
+                  <div className="pc-input">
+                    <FiLock className="pc-input-icon" aria-hidden="true" />
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onKeyUp={(e) => setCapsOn(e.getModifierState("CapsLock"))}
+                      onBlur={() => setCapsOn(false)}
+                    />
+                    <button
+                      type="button"
+                      className="pc-eye"
+                      onClick={() => setShowPassword((s) => !s)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? (
+                        <FiEyeOff size={18} aria-hidden="true" />
+                      ) : (
+                        <FiEye size={18} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {capsOn && (
+                    <p className="pc-caps">
+                      Caps Lock is on. Passwords are case sensitive.
+                    </p>
+                  )}
+                </div>
+
+                <div className="pc-options">
+                  <label className="pc-remember">
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => setRemember(e.target.checked)}
+                    />
+                    <span>Remember my username</span>
+                  </label>
+                  <button
+                    className="pc-textlink"
+                    type="button"
+                    onClick={() => setShowForgotPassword(true)}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+
+                <button type="submit" className="pc-submit" disabled={userLoading}>
+                  {userLoading ? (
+                    <span className="pc-submit-inner">
+                      <span className="pc-spinner" aria-hidden="true" />
+                      Signing in...
+                    </span>
+                  ) : (
+                    <span className="pc-submit-inner">
+                      Sign in
+                      <FiArrowRight size={18} aria-hidden="true" />
+                    </span>
+                  )}
+                </button>
+              </form>
+
+              {showForgotPassword && (
+                <ForgotPassword onClose={() => setShowForgotPassword(false)} />
+              )}
+
+              <p className="pc-switch">
+                New to PumpCheck?{" "}
+                <Link to="/register" className="pc-textlink">
+                  Create an account
+                </Link>
+              </p>
+            </section>
+          </div>
+        </section>
+
+        {/* ---------------- Who it's for ---------------- */}
+        <section
+          className="pc-section pc-who"
+          id="who"
+          aria-labelledby="pc-who-title"
+        >
+          <div className="pc-container">
+            <h2 id="pc-who-title" className="pc-h2">
+              One app for the driver and the person running the pump
+            </h2>
+
+            <div ref={splitRef} className="pc-split pc-reveal">
+              <div className="pc-col">
+                <h3 className="pc-h3">For drivers</h3>
+                <p className="pc-col-lede">
+                  Stop driving from station to station hoping they have fuel.
+                </p>
+                <ul className="pc-points">
+                  {DRIVER_POINTS.map((p) => {
+                    const Icon = p.icon;
+                    return (
+                      <li key={p.title}>
+                        <span className="pc-point-icon">
+                          <Icon size={20} aria-hidden="true" />
+                        </span>
+                        <div>
+                          <h4>{p.title}</h4>
+                          <p>{p.text}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              <div className="pc-col">
+                <h3 className="pc-h3">For station owners</h3>
+                <p className="pc-col-lede">
+                  Keep drivers informed and your books tidy from one place.
+                </p>
+                <ul className="pc-points">
+                  {OWNER_POINTS.map((p) => {
+                    const Icon = p.icon;
+                    return (
+                      <li key={p.title}>
+                        <span className="pc-point-icon">
+                          <Icon size={20} aria-hidden="true" />
+                        </span>
+                        <div>
+                          <h4>{p.title}</h4>
+                          <p>{p.text}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ---------------- Product tour ---------------- */}
+        <section
+          className="pc-section pc-tour-section"
+          id="tour"
+          aria-labelledby="pc-tour-title"
+        >
+          <div className="pc-container">
+            <h2 id="pc-tour-title" className="pc-h2">
+              See PumpCheck at work
+            </h2>
+            <ProductTour />
+          </div>
+        </section>
+
+        {/* ---------------- How it works ---------------- */}
+        <section
+          className="pc-section pc-steps-section"
+          id="steps"
+          aria-labelledby="pc-steps-title"
+        >
+          <div className="pc-container">
+            <h2 id="pc-steps-title" className="pc-h2">
+              From empty tank to full in three steps
+            </h2>
+
+            <ol ref={stepsRef} className="pc-steps pc-reveal">
+              {STEPS.map((step, i) => (
+                <li
+                  key={step.title}
+                  className="pc-step"
+                  style={{ ["--i" as string]: i }}
+                >
+                  <span className="pc-step-num" aria-hidden="true">
+                    {i + 1}
                   </span>
-                  <span className={`fs-stock-state fs-stock-state--${f.state}`}>
-                    {f.label}
-                  </span>
+                  <h3>{step.title}</h3>
+                  <p>{step.text}</p>
                 </li>
               ))}
-            </ul>
-          </article>
-        </div>
-      </section>
-
-      {/* RIGHT SIDE: sign in */}
-      <section className="fs-panel">
-        <div className="fs-form-wrap">
-          <div
-            className="fs-tabs"
-            role="tablist"
-            aria-label="Account type"
-            data-role={role}
-          >
-            <span className="fs-tab-thumb" aria-hidden="true" />
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === "customer"}
-              className="fs-tab"
-              onClick={() => setRole("customer")}
-            >
-              Driver
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === "owner"}
-              className="fs-tab"
-              onClick={() => setRole("owner")}
-            >
-              Station owner
-            </button>
+            </ol>
           </div>
+        </section>
 
-          <h2 className="fs-form-heading">{copy.heading}</h2>
-          <p className="fs-form-sub">{copy.sub}</p>
-
-          <form onSubmit={handleLogin} noValidate>
-            {error && (
-              <div className="fs-error" role="alert">
-                {error}
-              </div>
-            )}
-
-            <div className="fs-field">
-              <label htmlFor="username">Username</label>
-              <input
-                id="username"
-                type="text"
-                autoComplete="username"
-                placeholder="Enter your username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </div>
-
-            <div className="fs-field">
-              <label htmlFor="password">Password</label>
-              <div className="fs-password">
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="fs-toggle"
-                  onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </div>
-
-            <div className="fs-options">
-              <label className="fs-remember">
-                <input type="checkbox" />
-                Keep me signed in
-              </label>
+        {/* ---------------- Final call to action ---------------- */}
+        <section className="pc-cta" aria-labelledby="pc-cta-title">
+          <img src={forecourt} alt="" className="pc-cta-img" loading="lazy" />
+          <div className="pc-cta-shade" aria-hidden="true" />
+          <div ref={ctaRef} className="pc-cta-inner pc-reveal">
+            <h2 id="pc-cta-title" className="pc-cta-title">
+              Your next fill-up, planned.
+            </h2>
+            <p className="pc-cta-text">
+              Join PumpCheck as a driver or register your station today.
+            </p>
+            <div className="pc-cta-actions">
+              <Link to="/register" className="pc-btn pc-btn--solid">
+                <FiCheckCircle size={18} aria-hidden="true" />
+                Create an account
+              </Link>
               <button
-                className="fs-link"
                 type="button"
-                onClick={() => setShowForgotPassword(true)}
+                className="pc-btn pc-btn--ghost"
+                onClick={goToSignIn}
               >
-                Forgot Password?
+                I already have an account
               </button>
             </div>
+          </div>
+        </section>
+      </main>
 
-            <button type="submit" className="fs-submit" disabled={userLoading}>
-              {userLoading ? "Signing in..." : copy.button}
-            </button>
-          </form>
-
-          {showForgotPassword && (
-            <ForgotPassword onClose={() => setShowForgotPassword(false)} />
-          )}
-
-          <p className="fs-switch">
-            {copy.helper}{" "}
-            <Link to="/register" className="fs-link">
-              {copy.link}
-            </Link>
-          </p>
+      <footer className="pc-footer">
+        <div className="pc-footer-inner">
+          <span className="pc-footer-brand">PumpCheck</span>
+          <span className="pc-footer-note">
+            Live fuel availability for Sri Lanka. &copy; {new Date().getFullYear()}
+          </span>
         </div>
-      </section>
+      </footer>
     </div>
   );
 }
